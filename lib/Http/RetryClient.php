@@ -10,6 +10,15 @@ use Psr\Log\NullLogger;
 
 final class RetryClient implements ClientInterface
 {
+    /**
+     * Methods that HTTP defines as idempotent. Retrying one of these cannot
+     * duplicate a side effect on the server. POST and PATCH are excluded: a
+     * 5xx response may arrive after the gateway has already created a purchase,
+     * charged a token or issued a refund, so replaying the request can double
+     * the money movement.
+     */
+    private const IDEMPOTENT_METHODS = ['GET', 'HEAD', 'OPTIONS', 'PUT', 'DELETE'];
+
     private LoggerInterface $logger;
 
     public function __construct(
@@ -35,7 +44,7 @@ final class RetryClient implements ClientInterface
             } catch (ChipApiException $e) {
                 $statusCode = $e->getCode();
 
-                if (! $this->shouldRetry($statusCode, $attempt)) {
+                if (! $this->shouldRetry($method, $statusCode, $attempt)) {
                     throw $e;
                 }
 
@@ -54,9 +63,13 @@ final class RetryClient implements ClientInterface
         }
     }
 
-    private function shouldRetry(int $statusCode, int $attempt): bool
+    private function shouldRetry(string $method, int $statusCode, int $attempt): bool
     {
         if ($attempt >= $this->maxRetries) {
+            return false;
+        }
+
+        if (! in_array(strtoupper($method), self::IDEMPOTENT_METHODS, true)) {
             return false;
         }
 
