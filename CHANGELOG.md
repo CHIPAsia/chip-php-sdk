@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Only retry idempotent HTTP methods (`GET`, `HEAD`, `OPTIONS`, `PUT`, `DELETE`) on `429`/`5xx`. Non-idempotent `POST`/`PATCH` requests (purchase create, refund, capture, charge, cancel, etc.) are no longer replayed, because a `5xx` may arrive after the gateway has already committed the operation and replaying it could duplicate charges, refunds or purchases.
+
 ## [2.2.0] - 2026-10-23
 
 ### Fixed
